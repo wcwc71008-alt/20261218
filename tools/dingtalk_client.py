@@ -2,7 +2,7 @@
 
 access_token 有效期 2 小时。拿到后缓存在内存里，到期前 2 分钟自动重新获取，工具函数只管调用。
 
-两类接口的鉴权方式不一样，call() 里按域名自动区分：
+两类接口的鉴权方式不一样，call() 里按域名自动区分（见 is_legacy_url）：
 - 新版接口（api.dingtalk.com/v1.0/...）：token 放请求头 x-acs-dingtalk-access-token；出错时 HTTP 状态码不是 2xx。
 - 旧版接口（oapi.dingtalk.com/...）：token 放 URL 查询参数 access_token；出错时 HTTP 仍是 200，
   但返回体里的 errcode 不是 0。
@@ -21,6 +21,11 @@ BAD_TOKEN_ERRCODES = {40001, 40014, 42001}
 HINTS = {
     "AccessTokenPermissionDenied": "（这个接口的应用权限还没开通：到开发者后台的「权限管理」里搜接口名开通）",
 }
+
+
+def is_legacy_url(url: str) -> bool:
+    """旧版接口的判定：域名是 oapi.dingtalk.com。"""
+    return "oapi.dingtalk.com" in url
 
 
 class DingTalkAPIError(Exception):
@@ -55,7 +60,7 @@ class DingTalkClient:
             return self._token
 
     def get_union_id(self, userid: str) -> str:
-        """userid → unionId。钉钉的待办接口要在路径里带 unionId，所以先换算一次并缓存。"""
+        """userid → unionId。钉钉的待办、日程接口要在路径里带 unionId，所以先换算一次并缓存。"""
         with self._lock:
             cached = self._union_ids.get(userid)
         if cached:
@@ -85,7 +90,7 @@ class DingTalkClient:
         form：请求体是表单（少数旧版接口，例如查询用户详情）。
         token 失效时自动换一个新 token 重试一次。
         """
-        legacy = "oapi.dingtalk.com" in url
+        legacy = is_legacy_url(url)
         for attempt in (1, 2):
             token = self.get_access_token(refresh=(attempt == 2))
             query = dict(params or {})
@@ -128,10 +133,10 @@ class DingTalkClient:
         raise DingTalkAPIError("钉钉接口调用失败：更换 access_token 后仍然不成功")
 
     # ---------------- 内部 ----------------
-    def _request(self, method: str, url: str, **kwargs) -> dict:
-        """获取 token 这一步自己不能依赖 token，单独发。"""
+    def _request(self, method: str, url: str, *, json_body: dict | None = None) -> dict:
+        """获取 token 这一步自己不能依赖 token，单独发。json_body 是项目里的叫法，requests 认的参数叫 json。"""
         try:
-            response = requests.request(method, url, timeout=self._timeout, **kwargs)
+            response = requests.request(method, url, json=json_body, timeout=self._timeout)
         except requests.RequestException as exc:
             raise DingTalkAPIError(f"连接钉钉服务器失败（{type(exc).__name__}）") from exc
         try:

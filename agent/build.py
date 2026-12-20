@@ -3,6 +3,7 @@
 每个 worker 持有一个 OfficeAgent（老师板书里每个 worker 一个 Agent）。
 """
 
+import logging
 import re
 import zlib
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from deepagents import create_deep_agent
 from deepagents.backends import CompositeBackend, StateBackend, StoreBackend
 from deepagents.backends.utils import create_file_data
 from langchain.agents.middleware import ModelCallLimitMiddleware, TodoListMiddleware
+from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import AIMessage
 from langgraph.store.base import BaseStore
 from langgraph.types import Checkpointer
@@ -31,6 +33,7 @@ MEMORY_PATH = f"{MEMORY_ROUTE.rstrip('/')}{MEMORY_KEY}"  # Agent 眼里的完整
 MEMORY_HEADER = "# 长期记忆\n"
 # StoreBackend 只接受由这些字符组成的命名空间，不符合的 userid 由 namespace_user_id 换成哈希 id。
 USER_ID_PATTERN = re.compile(r"[A-Za-z0-9\-_.@+:~]+")
+logger = logging.getLogger("agent")
 
 
 @dataclass
@@ -83,6 +86,18 @@ def build_backend() -> CompositeBackend:
     )
 
 
+class ToolCallLogger(AgentMiddleware):
+    """把 Agent 每次调用工具的名字和参数打进终端：演示和排错时能直接看到它调了哪个接口、传了什么。"""
+
+    def wrap_tool_call(self, request, handler):
+        logger.info("调用工具 %s %s", request.tool_call["name"], request.tool_call.get("args", {}))
+        return handler(request)
+
+    async def awrap_tool_call(self, request, handler):
+        logger.info("调用工具 %s %s", request.tool_call["name"], request.tool_call.get("args", {}))
+        return await handler(request)
+
+
 def build_agent(model, store: BaseStore, checkpointer: Checkpointer):
     """create_deep_agent 一次把所有零件装上。"""
     backend = build_backend()
@@ -93,6 +108,7 @@ def build_agent(model, store: BaseStore, checkpointer: Checkpointer):
         # 自定义中间件插在 deepagents 自带的核心中间件之后、长期记忆中间件之前。
         # FreshMemoryMiddleware 与自带的记忆中间件同名，会原地替换它。
         middleware=[
+            ToolCallLogger(),
             ToolTieringMiddleware(categories),
             FreshMemoryMiddleware(backend=backend, sources=[MEMORY_PATH]),
             TodoListMiddleware(),

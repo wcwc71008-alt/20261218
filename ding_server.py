@@ -71,17 +71,24 @@ class QueueHandler(dingtalk_stream.ChatbotHandler):
         logger.info("收到消息：%s", text)
 
 
-def send_text(webhook: str, text: str, at_user_id: str | None = None) -> None:
-    """往 session_webhook 发一条文字消息（等价于官方 SDK 的 reply_text）。"""
+def send_text(webhook: str, text: str, at_user_id: str | None = None, retries: int = 1) -> None:
+    """往 session_webhook 发一条文字消息（等价于官方 SDK 的 reply_text）。网络超时时重试 retries 次。"""
     body = {"msgtype": "text", "text": {"content": text}}
     if at_user_id:
         body["at"] = {"atUserIds": [at_user_id]}
-    response = requests.post(
-        webhook,
-        headers={"Content-Type": "application/json"},
-        data=json.dumps(body),
-        timeout=10,
-    )
+    for attempt in range(retries + 1):
+        try:
+            response = requests.post(
+                webhook,
+                headers={"Content-Type": "application/json"},
+                data=json.dumps(body),
+                timeout=10,
+            )
+            break
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == retries:
+                raise
+            time.sleep(1)
     response.raise_for_status()
     data = response.json() if response.text else {}
     if data.get("errcode", 0) != 0:

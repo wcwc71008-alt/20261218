@@ -59,8 +59,11 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s  %(message)s",
         datefmt="%H:%M:%S",
     )
-    for noisy in ("httpx", "httpcore", "urllib3", "openai", "websocket"):
-        logging.getLogger(noisy).setLevel(logging.WARNING)  # 第三方库每个请求都打一行日志，太吵
+    # 第三方库每个请求都打一行日志，太吵，只留警告及以上。
+    # 我们自己的日志（main / worker / ding_server / agent）和钉钉 SDK 的连接日志仍是 INFO。
+    for noisy in ("httpx", "httpx2", "httpcore", "urllib3", "openai", "websocket", "langchain_openai", "redisvl",
+                  "langgraph.store.redis", "langgraph.checkpoint.redis", "langsmith"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
     conn = redis.from_url(REDIS_URL, decode_responses=True)
     conn.ping()
