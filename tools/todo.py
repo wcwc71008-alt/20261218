@@ -48,10 +48,15 @@ def build_tools(client: DingTalkClient) -> list[BaseTool]:
         due = parse_time(due_time) if due_time else None
         if due_time and due is None:
             return f'截止时间格式不对："{due_time}"。请用 "YYYY-MM-DD HH:MM" 的格式，例如 2026-12-21 15:00。'
+        owner = union_id()  # 当前用户的 unionId
         body: dict = {
             "subject": subject,
             "description": description,
             "priority": priority,
+            # 创建者和执行者都写成当前用户。不写 executorIds 的话，这条待办只挂在"创建者"名下，
+            # 不会出现在用户自己的待办列表里。
+            "creatorId": owner,
+            "executorIds": [owner],
             "detailUrl": {"appUrl": TODO_URL, "pcUrl": TODO_URL},
         }
         if due:
@@ -59,7 +64,7 @@ def build_tools(client: DingTalkClient) -> list[BaseTool]:
             if remind_before_minutes > 0:
                 body["reminderTimeStamp"] = to_ms(due) - remind_before_minutes * 60_000
         try:
-            data = client.call("POST", f"{TODO_API}/tasks".format(union_id=union_id()), json_body=body)
+            data = client.call("POST", f"{TODO_API}/tasks".format(union_id=owner), json_body=body)
         except DingTalkAPIError as exc:
             return str(exc)
         when = f"，截止 {fmt_ms(body.get('dueTime'))}" if due else "，没有设截止时间"
@@ -76,7 +81,9 @@ def build_tools(client: DingTalkClient) -> list[BaseTool]:
             data = client.call(
                 "POST",
                 f"{TODO_API}/org/tasks/query".format(union_id=union_id()),
-                json_body={"isDone": done, "roleTypes": [["executor"]]},
+                # 三种角色都要带上：通过接口创建、没指定执行者的待办只出现在"创建者"名下，
+                # 只查 executor 会漏掉（实测）。
+                json_body={"isDone": done, "roleTypes": [["executor"], ["creator"], ["participant"]]},
             )
         except DingTalkAPIError as exc:
             return str(exc)
