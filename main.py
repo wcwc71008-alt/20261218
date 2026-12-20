@@ -22,6 +22,7 @@ from agent.build import OfficeAgent
 from config import (
     BASE_URL,
     MAX_QUEUE_LEN,
+    MODEL_CONNECT_TIMEOUT,
     MODEL_NAME,
     MODEL_TIMEOUT,
     REPLY_STREAM,
@@ -47,7 +48,10 @@ def build_model() -> ChatOpenAI:
         api_key=OPENAI_API_KEY,
         base_url=BASE_URL,
         use_responses_api=False,  # 用 Chat Completions，不用 Responses API
-        timeout=MODEL_TIMEOUT,
+        # 超时分两段（四个数依次是：建连接、等响应、发请求、等连接池）：
+        # 连不上服务器最多等 MODEL_CONNECT_TIMEOUT 秒就重试，不傻等；连上以后等模型把话说完，最多等 MODEL_TIMEOUT 秒。
+        # 实测程序刚启动时第一次连 DeepSeek 偶尔会卡住，全用 120 秒的话要干等两分钟才重试。
+        timeout=(MODEL_CONNECT_TIMEOUT, MODEL_TIMEOUT, MODEL_TIMEOUT, MODEL_CONNECT_TIMEOUT),
         max_retries=1,
     )
 

@@ -31,13 +31,13 @@ def build_categories(client: DingTalkClient) -> list[ToolCategory]:
         ToolCategory(
             key="todo",
             name="待办类",
-            description="创建、查询、完成钉钉待办任务。用户提到待办、任务、提醒他做什么时用这一类。",
+            description="创建、查询、完成、删除钉钉待办任务。用户提到待办、任务、提醒他做什么时用这一类。",
             tools=tuple(todo.build_tools(client)),
         ),
         ToolCategory(
             key="schedule",
             name="日程类",
-            description="创建、查询钉钉日历里的日程。用户提到日程、会议、约时间、排会时用这一类。",
+            description="创建、查询、删除钉钉日历里的日程。用户提到日程、会议、约时间、排会时用这一类。",
             tools=tuple(schedule.build_tools(client)),
         ),
         ToolCategory(

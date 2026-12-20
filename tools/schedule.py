@@ -1,8 +1,9 @@
-"""日程类工具：创建、查询钉钉日历里的日程。
+"""日程类工具：创建、查询、删除钉钉日历里的日程。
 
 接口（https://api.dingtalk.com/v1.0/calendar/users/{unionId}/calendars/primary/ 下）：
 - 创建日程      POST events        时间用 ISO-8601 字符串，例如 2026-12-21T15:00:00+08:00
 - 查询日程列表   GET  events        查询参数 timeMin / timeMax，两者相差不能超过一年
+- 删除日程      DELETE events/{eventId}
 路径里的 {userId} 位置按文档要求填的是 unionId；calendarId 固定用 primary（用户的主日历）。
 权限：日历应用中日程写权限（Calendar.Event.Write）、日历应用中日程读权限（Calendar.Event.Read）
 """
@@ -113,4 +114,17 @@ def build_tools(client: DingTalkClient) -> list[BaseTool]:
         ]
         return "\n".join(lines)
 
-    return [create_schedule, list_schedules]
+    @tool
+    def delete_schedule(event_id: str) -> str:
+        """删除一条日程。会议不开了、用户说"取消 / 删掉那个会 / 那条日程"时用。
+
+        Args:
+            event_id: 日程 id（用 list_schedules 查到的 id）。
+        """
+        try:
+            client.call("DELETE", f"{api()}/events/{event_id}")
+        except DingTalkAPIError as exc:
+            return str(exc)
+        return f"已删除日程 {event_id}"
+
+    return [create_schedule, list_schedules, delete_schedule]

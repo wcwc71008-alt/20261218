@@ -23,7 +23,8 @@ load_dotenv(BASE_DIR / ".env")
 MODEL_NAME = os.getenv("MODEL_NAME", "deepseek-chat")
 BASE_URL = os.getenv("BASE_URL", "https://api.deepseek.com/v1")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-MODEL_TIMEOUT = 120  # 单次请求模型最多等多少秒
+MODEL_TIMEOUT = 120  # 单次请求模型最多等多少秒（等模型把话说完的时间）
+MODEL_CONNECT_TIMEOUT = 15  # 只是"连上模型服务器"这一步最多等多少秒；连不上马上重试，不傻等
 MODEL_MAX_STEPS = 60  # 一条消息里最多让模型思考多少轮，防止死循环一直烧 API
 
 # ---------------- 钉钉应用（开发者后台「凭证与基础信息」页里的两个值） ----------------
