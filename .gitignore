@@ -1,0 +1,12 @@
+# 密钥和本机配置，绝不提交
+.env
+
+# Python 运行时产物
+__pycache__/
+*.pyc
+
+# 虚拟环境放在本项目目录之外（E:\uv\projects\envs\dingtalk_agent），这里只是以防万一
+.venv/
+
+# VS Code 个人设置
+.vscode/
