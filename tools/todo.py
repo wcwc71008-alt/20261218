@@ -1,9 +1,10 @@
-"""待办类工具：创建、查询、更新、完成钉钉待办任务。
+"""待办类工具：创建、查询、更新、完成、删除钉钉待办任务。
 
 接口（都在 https://api.dingtalk.com/v1.0/todo/users/{unionId}/ 下）：
 - 创建待办任务            POST tasks                 body 里 subject 必填；dueTime 是毫秒时间戳
 - 查询企业下用户待办列表   POST org/tasks/query        只能查到通过接口创建、且 detailUrl 不为空的待办
 - 更新钉钉待办任务        PUT  tasks/{taskId}         可改 subject / description / dueTime，done=true 表示完成
+- 删除钉钉待办任务        DELETE tasks/{taskId}
 权限：待办应用中待办写权限（Todo.Todo.Write）、待办应用中待办读权限（Todo.Todo.Read）
 """
 
@@ -141,4 +142,17 @@ def build_tools(client: DingTalkClient) -> list[BaseTool]:
             return str(exc)
         return f"已把待办 {task_id} 标记为完成"
 
-    return [create_todo, list_todos, update_todo, complete_todo]
+    @tool
+    def delete_todo(task_id: str) -> str:
+        """删除一条待办任务。事情不做了、用户说"取消 / 删掉那条待办"时用；只是做完了应该用 complete_todo。
+
+        Args:
+            task_id: 待办的任务 id（用 list_todos 查到的 id）。
+        """
+        try:
+            client.call("DELETE", f"{TODO_API}/tasks/{task_id}".format(union_id=union_id()))
+        except DingTalkAPIError as exc:
+            return str(exc)
+        return f"已删除待办 {task_id}"
+
+    return [create_todo, list_todos, update_todo, complete_todo, delete_todo]
